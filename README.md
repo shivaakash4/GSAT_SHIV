@@ -1,7 +1,14 @@
 # GSAT — Grain Size Analysis Tool
 
 Use the website https://gsat-shiv.vercel.app/ and calculate your data
-```
+
+## How to cite
+
+If you use GSAT in your work, please cite:
+
+Pandey, A.K., Pandey, M., Saini, R., Gupta, R. and Chaudhari, N., 2026. Analyses of Glacial Sediments From
+Princess Elizabeth Land, East Antarctica Using a Standardised Computational Approach: Grain Size Analysis Tool (GSAT).
+*Earth Surface Processes and Landforms*, 51(9), p.e70413. https://doi.org/10.1002/esp.70413
 
 ## What the engine computes (both modules)
 
@@ -27,4 +34,7 @@ this one class list.
   types, gravel/sand/mud, Folk group. GRADISTAT's pan is matched with pan width = 8 − φ(finest) for F&W
   and 10 − φ(finest) for moments (GRADISTAT itself uses those two different limits).
 
+## Licence
 
+GSAT is released under the MIT Licence (see [LICENSE](LICENSE)). The bundled libraries in `js/vendor/` keep their own
+licences (Chart.js and chartjs-plugin-datalabels: MIT; SheetJS: Apache-2.0).
