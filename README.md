@@ -8,7 +8,8 @@ Styles: css/gsat.css is built with Tailwind CSS 3. After changing classes in any
 `npx tailwindcss@3 -i css/tailwind.input.css --content "./*.html,./js/*.js" --minify -o css/gsat.css`
 
 ```
-index.html          Sieve module (multi-sample batch)
+index.html          Home page (choose Sieve or Laser)
+sieve.html          Sieve module (multi-sample batch)
 laser.html          Laser module (instrument exports, read in the browser, never uploaded)
 js/engine.js        Shared statistics engine (browser + Node)
 js/report.js        Shared result tables and master CSV

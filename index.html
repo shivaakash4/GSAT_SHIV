@@ -3,551 +3,81 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GSAT – Grain Size Analysis Tool (Sieve)</title>
+    <title>GSAT – Grain Size Analysis Tool</title>
+    <meta name="description" content="Grain size statistics for sieve and laser data, calculated in your browser.">
     <link rel="stylesheet" href="css/gsat.css">
-    <script src="js/vendor/chart.umd.js"></script>
-    <script src="js/vendor/chartjs-plugin-datalabels.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="js/engine.js"></script>
-    <script src="js/report.js"></script>
-    <script src="js/ternary.js"></script>
-    <script src="js/plotstyle.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; }
-        .chart-container { position: relative; height: 400px; width: 100%; }
-        .matrix-scroll::-webkit-scrollbar { height: 8px; }
-        .matrix-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
-        .matrix-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        .nav-link { padding: 0.4rem 1rem; border-radius: 9999px; font-weight: 700; }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800 pb-12">
-<div class="container mx-auto p-4 md:p-8">
-    <header class="text-center mb-6">
-        <h1 class="text-3xl md:text-4xl font-bold text-gray-900">GSAT</h1>
-        <p class="text-md text-gray-600 mt-2 font-bold">Grain Size Analysis Tool</p>
-        <nav class="flex justify-center gap-2 mt-4">
-            <a href="index.html" class="nav-link bg-blue-600 text-white">Sieve data</a>
-            <a href="laser.html" class="nav-link bg-white text-blue-700 border border-blue-200">Laser data</a>
-        </nav>
-    </header>
+<body class="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-white to-gray-100 text-gray-800">
 
-    <main class="flex flex-col gap-8">
-        <div class="max-w-4xl mx-auto w-full bg-white p-6 rounded-xl shadow-lg">
-            <h2 class="text-2xl font-bold border-b pb-2 mb-4">1. Batch Input Data</h2>
-            <div class="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-4 text-sm text-blue-800 font-bold">
-                💡 Paste a block from Excel: column A = sieve size (mm), then one column of retained weights per sample. A top row of names is detected automatically. Use size "0" or "Pan" for the pan. Blank cells stay blank; rows with a non-numeric size (e.g. "Total") are skipped.
-            </div>
-            <div class="overflow-x-auto matrix-scroll border border-gray-200 rounded-lg mb-4">
-                <table id="input-table" class="w-full text-sm text-left">
-                    <thead class="bg-gray-50 text-gray-700 font-bold" id="table-header-row"></thead>
-                    <tbody id="dynamic-sieve-container" class="divide-y divide-gray-100"></tbody>
-                </table>
-            </div>
+    <nav class="flex items-center justify-between px-6 md:px-8 py-5 border-b border-gray-200 bg-white/80">
+        <a href="index.html" class="text-lg font-bold text-gray-900">GSAT</a>
+        <div class="flex items-center gap-4 text-sm font-semibold">
+            <a href="sieve.html" class="text-gray-600 hover:text-blue-600">Sieve</a>
+            <a href="laser.html" class="text-gray-600 hover:text-blue-600">Laser</a>
+        </div>
+    </nav>
 
-            <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-2 text-sm">
-                <p class="font-bold text-gray-800 mb-2">Calculation settings</p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
-                    <label class="flex flex-col gap-1 font-bold text-gray-700">
-                        <span>Pan class width (Δφ below finest sieve)</span>
-                        <input type="number" id="pan-width" value="1" step="0.25" min="0.25" class="w-full border border-gray-300 rounded p-2 font-bold bg-white">
-                    </label>
-                    <label class="flex flex-col gap-1 font-bold text-gray-700">
-                        <span>Top class width (Δφ above coarsest sieve)</span>
-                        <input type="number" id="top-width" placeholder="auto" step="0.25" min="0.25" class="w-full border border-gray-300 rounded p-2 font-bold bg-white">
-                    </label>
-                                        <label class="flex flex-col gap-1 font-bold text-gray-700">
-                        <span>Mean size names</span>
-                        <select id="mean-scale" class="w-full border border-gray-300 rounded p-2 font-bold bg-white">
-                            <option value="BP2001">Blott &amp; Pye 2001</option>
-                            <option value="Wentworth">Wentworth 1922</option>
-                        </select>
-                    </label>
-                </div>
-                <p class="text-xs text-gray-500 mt-2">"auto" top width = spacing between the two coarsest sieves.</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-6">
-                <button id="calculate-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 shadow-md">Calculate Batch & Plot</button>
-                <button id="sample-data-btn" class="w-full bg-gray-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-gray-600 shadow-md">Load Sample Data</button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                <button id="export-csv-btn" class="w-full bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-yellow-700 hidden shadow-md">Download Master CSV</button>
-                <button id="export-plots-btn" class="w-full bg-emerald-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-emerald-700 hidden shadow-md">Download Current Plots (PNG, 4× resolution)</button>
-            </div>
+    <main class="flex-1 flex flex-col items-center text-center px-6 py-16 md:py-20">
+        <div class="inline-flex items-center bg-blue-100 text-blue-700 text-xs font-bold px-4 py-1.5 rounded-full mb-6 uppercase tracking-wide">
+            Sedimentology tool
         </div>
 
-        <div id="results-container" class="max-w-5xl mx-auto w-full bg-white p-6 rounded-xl shadow-lg hidden">
-            <div class="flex flex-col sm:flex-row justify-between items-center mb-6 border-b pb-4 gap-4">
-                <h2 class="text-2xl font-bold mb-0">2. Statistical Results</h2>
-                <div class="flex items-center gap-2 bg-blue-50 px-3 py-2 rounded-lg border border-blue-200">
-                    <label class="font-bold text-blue-900 uppercase text-xs tracking-wider whitespace-nowrap">Viewing Sample:</label>
-                    <select id="sample-selector" class="border border-blue-300 rounded p-1 font-bold text-blue-800 bg-white w-48 text-sm"></select>
-                </div>
-            </div>
-            <div id="warning-container" class="hidden bg-red-50 border-l-4 border-red-600 text-red-800 p-3 mb-4 font-bold text-sm">
-                ⚠️ More than 5% is in the pan: fine-tail statistics depend on the assumed pan width. For reliable results, analyse the fines separately (laser or pipette).
-            </div>
-            <div id="extrap-warning-container" class="hidden bg-yellow-50 border-l-4 border-yellow-500 text-yellow-800 p-3 mb-4 font-bold text-sm">
-                <ul id="extrap-warning-list" class="list-disc pl-5 space-y-1"></ul>
-            </div>
-            <div class="text-center mb-5">
-                <p class="text-xs uppercase tracking-wider font-bold text-gray-500">Sediment name (Blott & Pye 2001)</p>
-                <p id="sediment-name" class="text-2xl font-extrabold text-blue-600 uppercase tracking-wide mt-1"></p>
-                <p class="text-sm font-bold text-gray-700 mt-2">Folk (1954) group: <span id="folk-group"></span> · Sample type: <span id="sample-type"></span></p>
-            </div>
-            <div id="stats-block" class="text-sm text-gray-700"></div>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-                <div class="p-4 bg-gray-50 rounded border border-gray-200">
-                    <h4 class="font-bold text-base mb-2 border-b pb-1">Size classes</h4>
-                    <div id="class-table"></div>
-                </div>
-                <div class="p-4 bg-gray-50 rounded border border-gray-200 flex flex-col items-center">
-                    <h4 class="font-bold text-base mb-2 border-b pb-1 w-full">Gravel–sand–mud triangle (all samples)</h4>
-                    <canvas id="ternary-gsm" style="max-width:100%"></canvas>
-                </div>
-            </div>
-            <div class="mt-4 p-4 bg-gray-50 rounded border border-gray-200">
-                <div class="flex justify-between items-center mb-2 border-b pb-1">
-                    <h4 class="font-bold text-base">Methods text (for your paper)</h4>
-                    <button id="copy-methods" class="text-xs bg-blue-100 text-blue-700 font-bold py-1 px-2 rounded hover:bg-blue-200">Copy</button>
-                </div>
-                <p id="methods-text" class="text-sm text-gray-700"></p>
-            </div>
+        <h1 class="text-4xl md:text-6xl font-bold text-gray-900 leading-tight mb-6">
+            Grain Size<br>
+            <span class="text-blue-600">Analysis Tool</span>
+        </h1>
+
+        <p class="text-gray-500 text-lg max-w-xl mb-12 leading-relaxed">
+            Grain size statistics, classifications and plots for sieve and laser data,
+            calculated in your browser. Choose the type of data you have.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl w-full">
+            <a href="sieve.html" class="group flex flex-col bg-white rounded-2xl p-8 shadow-md hover:shadow-xl border border-transparent hover:border-blue-300 transition text-left">
+                <div class="text-4xl mb-4">⚖️</div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Sieve data</h2>
+                <p class="text-gray-500 text-sm leading-relaxed mb-6">
+                    Enter the weight retained on each sieve, for one sample or a whole batch.
+                </p>
+                <span class="mt-auto self-start inline-block bg-blue-600 group-hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition">
+                    Open Sieve calculator →
+                </span>
+            </a>
+
+            <a href="laser.html" class="group flex flex-col bg-white rounded-2xl p-8 shadow-md hover:shadow-xl border border-transparent hover:border-blue-300 transition text-left">
+                <div class="text-4xl mb-4">🔬</div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Laser data</h2>
+                <p class="text-gray-500 text-sm leading-relaxed mb-6">
+                    Load exports from a laser diffraction instrument. Files are read in your browser and never uploaded.
+                </p>
+                <span class="mt-auto self-start inline-block bg-blue-600 group-hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition">
+                    Open Laser calculator →
+                </span>
+            </a>
         </div>
 
-        <div class="max-w-5xl mx-auto w-full bg-white px-6 py-3 rounded-xl shadow hidden" id="plot-style-panel"></div>
-        <div id="charts-wrapper" class="max-w-5xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-8 hidden">
-            <div class="bg-white p-6 rounded-xl shadow-lg md:col-span-2 border border-blue-100">
-                <div class="flex flex-col items-center mb-4 text-center">
-                    <h3 class="text-xl font-bold w-full">Global Grain Size Distribution Curve</h3>
-                    <p class="text-xs text-gray-500 font-bold">Dashed ends = assumed top / pan class limits</p>
-                </div>
-                <div class="chart-container" style="height: 500px;"><canvas id="distribution-curve"></canvas></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-16 max-w-3xl w-full">
+            <div class="bg-white/70 rounded-xl p-6 text-left">
+                <h3 class="font-bold text-gray-900 mb-1">Folk &amp; Ward and moments</h3>
+                <p class="text-gray-500 text-sm">Mean, sorting, skewness and kurtosis, with D10, D50, D90 and size classes.</p>
             </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg">
-                <div class="flex flex-col sm:flex-row justify-between items-center mb-4 border-b pb-2 gap-2">
-                    <h3 class="text-xl font-bold">Weight % Histogram (Φ)</h3>
-                    <label class="flex items-center space-x-2 px-3 py-1 bg-blue-50 rounded-full border border-blue-100 text-xs font-bold text-blue-800 uppercase">
-                        <input type="checkbox" id="overlay-curve-toggle" class="w-4 h-4"><span>Overlay Curve</span>
-                    </label>
-                </div>
-                <div class="chart-container"><canvas id="histogram-chart"></canvas></div>
+            <div class="bg-white/70 rounded-xl p-6 text-left">
+                <h3 class="font-bold text-gray-900 mb-1">Folk (1954) names</h3>
+                <p class="text-gray-500 text-sm">Gravel–sand–mud and sand–silt–clay triangles and full sediment names.</p>
             </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg">
-                <h3 class="text-xl font-bold mb-4 text-center border-b pb-2">Composition (Pie)</h3>
-                <div class="chart-container"><canvas id="pie-chart"></canvas></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg md:col-span-2">
-                <h3 id="composition-title" class="text-xl font-bold mb-4 text-center border-b pb-2">Composition Proportions</h3>
-                <div class="chart-container"><canvas id="classification-bar-chart"></canvas></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg">
-                <h3 class="text-xl font-bold mb-4 text-center border-b pb-2">Weight % Finer vs. Φ Scale</h3>
-                <div class="chart-container"><canvas id="phi-scale-chart"></canvas></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg">
-                <h3 class="text-xl font-bold mb-4 text-center border-b pb-2">Frequency Curve (Φ)</h3>
-                <div class="chart-container"><canvas id="frequency-curve"></canvas></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg">
-                <div class="flex flex-col sm:flex-row justify-between items-center mb-4 border-b pb-2 gap-2">
-                    <h3 class="text-xl font-bold">Kernel Density Estimate</h3>
-                    <label class="flex items-center space-x-2 bg-gray-50 px-3 py-1 rounded border text-xs font-bold uppercase">
-                        <span>Bandwidth:</span>
-                        <input type="number" id="kde-bandwidth" value="0.5" step="0.1" min="0.1" max="2.0" class="w-16 border border-gray-300 rounded p-1 text-sm text-center font-bold">
-                    </label>
-                </div>
-                <div class="chart-container"><canvas id="density-curve"></canvas></div>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow-lg md:col-span-2">
-                <div class="flex flex-col sm:flex-row justify-between items-center mb-4 border-b pb-2 gap-2">
-                    <h3 class="text-xl font-bold">Bivariate plot (all samples)</h3>
-                    <div class="flex gap-2 text-xs font-bold">
-                        <label>X <select id="biv-x" class="border rounded p-1"></select></label>
-                        <label>Y <select id="biv-y" class="border rounded p-1"></select></label>
-                    </div>
-                </div>
-                <div class="chart-container"><canvas id="bivariate-chart"></canvas></div>
+            <div class="bg-white/70 rounded-xl p-6 text-left">
+                <h3 class="font-bold text-gray-900 mb-1">Checked against GRADISTAT</h3>
+                <p class="text-gray-500 text-sm">Results verified against GRADISTAT v8, with warnings wherever a result rests on an assumption.</p>
             </div>
         </div>
     </main>
-</div>
 
-<script>
-'use strict';
-const E = GSATEngine, Rp = GSATReport;
-Chart.register(ChartDataLabels);
-Chart.register({ id: 'whiteBackground', beforeDraw(chart) { const c = chart.ctx; c.save(); c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#fff'; c.fillRect(0, 0, chart.width, chart.height); c.restore(); } });
-Chart.defaults.font.family = "'Inter', sans-serif";
-Chart.defaults.font.size = 12;
-Chart.defaults.font.weight = 'bold';
-Chart.defaults.color = '#000000';
-
-let chartInstances = {}, chartConfigs = {};
-let latestResults = [];
-let currentSampleIndex = 0;
-let sampleNames = ['Sample 1'];
-const STORAGE_KEY = 'gsatSieveV2';
-
-const defaultDataMatrix = [
-    { size: 8, weights: [0.0, 0.0, 150.5] }, { size: 4, weights: [0.0, 0.0, 85.2] }, { size: 2, weights: [5.2, 0.0, 45.0] },
-    { size: 1, weights: [15.0, 5.0, 25.0] }, { size: 0.5, weights: [65.5, 25.0, 15.0] }, { size: 0.25, weights: [120.4, 150.5, 10.5] },
-    { size: 0.125, weights: [45.1, 85.0, 5.0] }, { size: 0.0625, weights: [15.6, 25.5, 12.0] }, { size: 0, weights: [5.2, 2.0, 45.0] }
-];
-const defaultSampleNames = ['Fluvial Sand', 'Dune Sand', 'Glacial Till'];
-const PS = GSATPlotStyle;
-const sampleColor = (i) => PS.color(i);
-const fmt = Rp.fmt, esc = Rp.esc;
-
-// ------------------------------------------------------------ input table
-const UI = {
-    container: document.getElementById('dynamic-sieve-container'),
-    header: document.getElementById('table-header-row'),
-    init() {
-        let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(localStorage.getItem('sieveDataMatrix')); } catch (e) { saved = null; }
-        if (saved && Array.isArray(saved.matrix)) {
-            sampleNames = saved.names || ['Sample 1'];
-            ['pan-width', 'top-width', 'mean-scale'].forEach(id => { const k = id.replace(/-./g, m => m[1].toUpperCase()); if (saved[k]) document.getElementById(id).value = saved[k]; });
-            this.renderTable(saved.matrix, sampleNames);
-        } else {
-            this.renderTable([{ size: 8, weights: [0] }, { size: 4, weights: [0] }], ['Sample 1']);
-        }
-        document.getElementById('sample-data-btn').addEventListener('click', () => {
-            this.renderTable(defaultDataMatrix.map(r => ({ size: r.size, weights: [...r.weights] })), [...defaultSampleNames]);
-            App.execute();
-        });
-        document.getElementById('calculate-btn').addEventListener('click', () => App.execute());
-        document.getElementById('export-plots-btn').addEventListener('click', () => exportPlots());
-        document.getElementById('export-csv-btn').addEventListener('click', () => Rp.download('gsat_sieve_report.csv', Rp.csv(latestResults)));
-        document.getElementById('overlay-curve-toggle').addEventListener('change', () => latestResults.length && App.renderCharts());
-        document.getElementById('kde-bandwidth').addEventListener('input', () => latestResults.length && App.renderCharts());
-        ['pan-width', 'top-width', 'mean-scale'].forEach(id => document.getElementById(id).addEventListener('change', () => { this.saveState(); if (latestResults.length) App.execute(currentSampleIndex); }));
-        document.getElementById('sample-selector').addEventListener('change', (e) => { currentSampleIndex = parseInt(e.target.value); App.updateStats(); App.renderCharts(); });
-        document.getElementById('copy-methods').addEventListener('click', () => navigator.clipboard && navigator.clipboard.writeText(document.getElementById('methods-text').innerText));
-        ['biv-x', 'biv-y'].forEach(id => document.getElementById(id).addEventListener('change', () => latestResults.length && App.renderBivariate()));
-        this.attachPasteListener();
-    },
-    renderTable(dataMatrix, names) {
-        sampleNames = names || ['Sample 1'];
-        this.buildHeaders();
-        this.container.innerHTML = '';
-        dataMatrix.forEach(row => this.addRow(row.size, [...row.weights]));
-    },
-    buildHeaders() {
-        let html = `<th class="p-2 border-b border-gray-300 w-32 text-left">Sieve Size (mm)</th>`;
-        sampleNames.forEach((name, i) => {
-            html += `<th class="p-2 border-b border-gray-300 text-right min-w-[120px]"><div class="flex items-center justify-end gap-1">
-                <input type="text" class="sample-name-input font-bold text-blue-600 bg-transparent text-right w-full min-w-[80px] focus:outline-none" data-index="${i}" value="${esc(name)}">
-                ${sampleNames.length > 1 ? `<button onclick="UI.removeSample(${i})" class="text-red-400 hover:text-red-600 font-bold ml-1 text-lg" title="Remove Sample">×</button>` : ''}</div></th>`;
-        });
-        html += `<th class="p-2 border-b border-gray-300 text-center w-24"><button onclick="UI.addSample()" class="text-xs bg-blue-100 text-blue-700 font-bold py-1 px-2 rounded w-full">+ Sample</button></th>`;
-        html += `<th class="p-2 border-b border-gray-300 text-center w-16"><button onclick="UI.addRow()" class="text-xs bg-gray-200 text-gray-700 font-bold py-1 px-2 rounded w-full">+ Row</button></th>`;
-        this.header.innerHTML = html;
-        document.querySelectorAll('.sample-name-input').forEach(inp => inp.addEventListener('change', (e) => { sampleNames[e.target.dataset.index] = e.target.value; UI.saveState(); }));
-    },
-    addSample() {
-        sampleNames.push(`Sample ${sampleNames.length + 1}`);
-        const data = this.readData();
-        data.forEach(d => { while (d.weights.length < sampleNames.length) d.weights.push(''); });
-        this.renderTable(data, sampleNames); this.saveState();
-    },
-    removeSample(idx) {
-        sampleNames.splice(idx, 1);
-        const data = this.readData();
-        data.forEach(d => d.weights.splice(idx, 1));
-        this.renderTable(data, sampleNames); this.saveState();
-    },
-    addRow(size = '', weights = []) {
-        while (weights.length < sampleNames.length) weights.push('');
-        const rowId = `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        let html = `<tr id="${rowId}" class="sieve-row hover:bg-gray-50 border-b border-gray-100">`;
-        html += `<td class="p-1"><input type="number" class="size-input w-full border border-gray-300 rounded p-2 font-bold" placeholder="Size/0" value="${esc(size)}"></td>`;
-        weights.forEach((w, i) => { html += `<td class="p-1"><input type="number" class="weight-input w-full border border-gray-300 rounded p-2 text-right font-bold" data-sample="${i}" placeholder="0.0" value="${esc(w)}"></td>`; });
-        html += `<td></td><td class="p-1 text-center"><button onclick="document.getElementById('${rowId}').remove(); UI.saveState();" class="text-red-400 hover:text-red-600 font-bold text-xl">×</button></td></tr>`;
-        this.container.insertAdjacentHTML('beforeend', html);
-        document.getElementById(rowId).querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => UI.saveState()));
-    },
-    parsePaste(pasteData) {
-        const lines = pasteData.split(/\r\n|\n|\r/).filter(l => l.trim() !== '');
-        if (lines.length === 0) return null;
-        const delim = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
-        const splitRow = (l) => l.split(delim).map(c => c.trim());
-        const parseNum = (c) => {
-            if (c === '') return NaN;
-            const s = delim === ',' ? c : c.replace(',', '.');
-            return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s) ? parseFloat(s) : NaN;
-        };
-        const firstRow = splitRow(lines[0]);
-        const hasHeaders = firstRow.slice(1).some(c => c !== '' && isNaN(parseNum(c)));
-        const rows = (hasHeaders ? lines.slice(1) : lines).map(splitRow);
-        const nSamples = Math.max(hasHeaders ? firstRow.length - 1 : 0, ...rows.map(r => r.length - 1), 1);
-        const names = [];
-        for (let i = 0; i < nSamples; i++) { const h = hasHeaders ? (firstRow[i + 1] || '') : ''; names.push(h !== '' ? h : `Sample ${i + 1}`); }
-        const skipped = [], parsed = [];
-        rows.forEach(cols => {
-            const sizeCell = cols[0] || '';
-            const size = /^pan$/i.test(sizeCell) ? 0 : parseNum(sizeCell);
-            if (isNaN(size)) { skipped.push(sizeCell || '(blank)'); return; }
-            const weights = [];
-            for (let i = 0; i < nSamples; i++) { const v = parseNum(cols[i + 1] !== undefined ? cols[i + 1] : ''); weights.push(isNaN(v) ? '' : v); }
-            parsed.push({ size, weights });
-        });
-        return { names, data: parsed, skipped };
-    },
-    attachPasteListener() {
-        document.getElementById('input-table').addEventListener('paste', (e) => {
-            const t = e.target;
-            if (!t.classList.contains('size-input') && !t.classList.contains('weight-input')) return;
-            e.preventDefault();
-            const result = this.parsePaste((e.clipboardData || window.clipboardData).getData('text'));
-            if (!result || result.data.length === 0) return;
-            this.renderTable(result.data, result.names); this.saveState();
-            if (result.skipped.length) alert(`Skipped ${result.skipped.length} row(s) with a non-numeric size: ${result.skipped.join(', ')}`);
-        });
-    },
-    readData() {
-        const data = [];
-        document.querySelectorAll('.sieve-row').forEach(row => {
-            const size = parseFloat(row.querySelector('.size-input').value);
-            const weights = Array.from(row.querySelectorAll('.weight-input')).map(inp => parseFloat(inp.value));
-            data.push({ size: isNaN(size) ? '' : size, weights: weights.map(w => isNaN(w) ? '' : Math.max(0, w)) });
-        });
-        return data;
-    },
-    readSettings() {
-        const pw = parseFloat(document.getElementById('pan-width').value);
-        const tw = parseFloat(document.getElementById('top-width').value);
-        return { panWidth: pw > 0 ? pw : 1, topWidth: tw > 0 ? tw : null, meanScale: document.getElementById('mean-scale').value };
-    },
-    saveState() {
-        const s = this.readSettings();
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ names: sampleNames, matrix: this.readData(), panWidth: s.panWidth, topWidth: s.topWidth, meanScale: s.meanScale })); } catch (e) { }
-    }
-};
-
-// ------------------------------------------------------------ analysis + rendering
-const App = {
-    execute(keepIndex = 0) {
-        UI.saveState();
-        const matrix = UI.readData();
-        const s = UI.readSettings();
-        const results = [];
-        sampleNames.forEach((name, i) => {
-            const rows = matrix.map(r => ({ size: parseFloat(r.size), weight: parseFloat(r.weights[i]) })).filter(r => Number.isFinite(r.size) && Number.isFinite(r.weight));
-            const dist = E.fromSieve(rows, { panWidth: s.panWidth, topWidth: s.topWidth });
-            if (!dist) return;
-            const res = E.analyse(dist, { meanScale: s.meanScale, clayPhi: 9 });
-            res.sampleName = name;
-            results.push(res);
-        });
-        if (results.length === 0) return alert('Please enter valid sieve data (at least one sieve with weight) for at least one sample.');
-        const skipped = sampleNames.filter(n => !results.some(r => r.sampleName === n));
-        if (skipped.length) alert(`Skipped ${skipped.length} sample(s) with no weights: ${skipped.join(', ')}`);
-        latestResults = results;
-        currentSampleIndex = keepIndex < results.length ? keepIndex : 0;
-        const sel = document.getElementById('sample-selector');
-        sel.innerHTML = '';
-        results.forEach((r, i) => { const o = document.createElement('option'); o.value = i; o.innerText = r.sampleName; sel.appendChild(o); });
-        sel.value = currentSampleIndex;
-        ['results-container', 'charts-wrapper', 'export-plots-btn', 'export-csv-btn', 'plot-style-panel'].forEach(id => document.getElementById(id).classList.remove('hidden'));
-        this.fillBivariateOptions();
-        this.updateStats();
-        this.renderCharts();
-    },
-
-    updateStats() {
-        const res = latestResults[currentSampleIndex];
-        document.getElementById('warning-container').style.display = res.panWarning ? 'block' : 'none';
-        document.getElementById('sediment-name').innerText = res.sedimentName;
-        document.getElementById('folk-group').innerText = `${res.folk.name} (${res.folk.code})`;
-        document.getElementById('sample-type').innerText = res.sampleType;
-        const warns = [...res.warnings];
-        const list = document.getElementById('extrap-warning-list');
-        list.innerHTML = '';
-        warns.forEach(w => { const li = document.createElement('li'); li.innerText = '⚠️ ' + w; list.appendChild(li); });
-        document.getElementById('extrap-warning-container').style.display = warns.length ? 'block' : 'none';
-        document.getElementById('stats-block').innerHTML = Rp.statsHTML(res);
-        document.getElementById('class-table').innerHTML = Rp.classTableHTML(res);
-        document.getElementById('methods-text').innerText = E.methodsText(res);
-        this.renderTernary();
-    },
-
-    renderTernary() {
-        const pts = latestResults.map((r, i) => ({ label: r.sampleName, apex: r.gravel, left: r.mud, right: r.sand, color: sampleColor(i), active: i === currentSampleIndex }));
-        GSATTernary.draw(document.getElementById('ternary-gsm'), 'GSM', pts, { width: 480 });
-    },
-
-    // cumulative points incl. assumed open-class limits
-    curvePoints(res, mode) {
-        const d = res.dist, C = d.classes;
-        const pts = [];
-        const hasTop = C[0].pct > 0;
-        if (hasTop) pts.push({ phi: C[0].coarsePhi, y: 100 });
-        let cum = 0;
-        C.forEach((c, i) => { cum += c.pct; if (c.kind !== 'pan') pts.push({ phi: c.finePhi, y: Math.max(0, 100 - cum) }); });
-        const hasPan = d.hasPan && C[C.length - 1].pct > 0;
-        if (hasPan) pts.push({ phi: C[C.length - 1].finePhi, y: 0 });
-        const n = pts.length;
-        return {
-            data: pts.map(p => ({ x: mode === 'mm' ? Math.pow(2, -p.phi) : p.phi, y: p.y })),
-            pointRadius: pts.map((p, i) => ((hasTop && i === 0) || (hasPan && i === n - 1)) ? 0 : 3),
-            dash: (ctx) => ((hasTop && ctx.p0DataIndex === 0) || (hasPan && ctx.p1DataIndex === n - 1)) ? [6, 4] : undefined
-        };
-    },
-
-    makeChart(id, configFn) {
-        if (chartInstances[id]) chartInstances[id].destroy();
-        const f = () => PS.apply(configFn());
-        chartConfigs[id] = f;
-        chartInstances[id] = new Chart(document.getElementById(id).getContext('2d'), f());
-    },
-
-    composition(res) {
-        const comp = [{ label: 'Gravel', v: res.gravel, c: PS.compColor('gravel') }, { label: 'Sand', v: res.sand, c: PS.compColor('sand') }];
-        const d = res.dist;
-        const nearMud = Math.abs(d.finestPhi - 4) < 0.05;
-        if (d.finestPhi > 4.05) {
-            if (res.siltSieved > 0) comp.push({ label: 'Silt (sieved)', v: res.siltSieved, c: PS.compColor('silt') });
-            if (d.hasPan) comp.push({ label: `Pan (<${d.finestMm} mm)`, v: res.panPct, c: PS.compColor('mud') });
-        } else if (d.hasPan) {
-            comp.push({ label: nearMud ? 'Mud (<63 µm)' : `Pan (<${d.finestMm} mm)`, v: res.mud, c: PS.compColor('mud') });
-        }
-        return comp;
-    },
-
-    renderCharts() {
-        const active = latestResults[currentSampleIndex];
-        const C = active.dist.classes;
-        const xLabels = C.map(c => c.kind === 'pan' ? 'Pan' : c.finePhi.toFixed(1));
-        const w = C.map(c => c.pct);
-        const P = active.percentiles;
-
-        this.makeChart('distribution-curve', () => {
-            const ds = [];
-            latestResults.forEach((res, i) => {
-                const cp = this.curvePoints(res, 'mm');
-                ds.push({ label: res.sampleName, data: cp.data, borderColor: sampleColor(i), backgroundColor: sampleColor(i), borderDash: PS.dash(i), borderWidth: 2, tension: 0, pointRadius: cp.pointRadius, segment: { borderDash: cp.dash }, datalabels: { display: false } });
-            });
-            const folk = [[P.p5, 95, 'D95'], [P.p16, 84, 'D84'], [P.p50, 50, 'D50'], [P.p84, 16, 'D16'], [P.p95, 5, 'D5']].map(([p, y, l]) => ({ x: Math.pow(2, -p), y, label: l }));
-            const allX = ds.flatMap(d => d.data.map(p => p.x));
-            ds.push(...PS.dLineDatasets(Math.min(...allX), Math.max(...allX)));
-            ds.push({ label: `Folk points (${active.sampleName})`, data: folk, type: 'scatter', backgroundColor: '#ef4444', pointRadius: 6, datalabels: { display: true, align: 'top', formatter: (v) => v.label } });
-            return { type: 'line', data: { datasets: ds }, options: { responsive: true, maintainAspectRatio: false, plugins: { sizeBands: { unit: 'mm', clayUm: 2 }, legend: { display: true, position: 'top', labels: { usePointStyle: true, boxWidth: 8 } } }, scales: { x: { type: 'logarithmic', min: Math.min(...latestResults.flatMap(r => this.curvePoints(r, 'mm').data.map(p => p.x))), max: Math.max(...latestResults.flatMap(r => this.curvePoints(r, 'mm').data.map(p => p.x))), title: { display: true, text: 'Diameter (mm)' }, ticks: { maxRotation: 0, autoSkip: false, callback: function (v) { return PS.tick125(v, this.chart.width); } } }, y: { min: 0, max: 100, title: { display: true, text: 'Weight % Finer' } } } } };
-        });
-
-        const showCurve = document.getElementById('overlay-curve-toggle').checked;
-        const modeIdx = active.modes.length ? active.modes[0].cls : -1;
-        this.makeChart('histogram-chart', () => {
-            const open = C.map(c => c.kind === 'top' || c.kind === 'pan');
-            const ds = [{ label: 'Weight %', data: w, backgroundColor: open.map(o => o ? 'rgba(148,163,184,0.55)' : 'rgba(54,162,235,0.6)'), borderColor: open.map(o => o ? '#64748b' : '#3b82f6'), borderWidth: 1, datalabels: { display: true, align: 'top', anchor: 'end', color: '#1e40af', formatter: (v, ctx) => ctx.dataIndex === modeIdx ? 'MODE' : '' } }];
-            if (showCurve) ds.push({ label: 'Trend', type: 'line', data: w, borderColor: '#1e293b', borderWidth: 2, cubicInterpolationMode: 'monotone', pointRadius: 0, fill: false, datalabels: { display: false } });
-            return { type: 'bar', data: { labels: xLabels, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: PS.sampleTitle(active.sampleName), legend: { display: false } }, scales: { x: { title: { display: true, text: 'Φ (sieve retained on); grey = open classes (assumed width, not used for modes)' } }, y: { title: { display: true, text: 'Weight %' }, grace: '20%' } } } };
-        });
-
-        const comp = this.composition(active);
-        this.makeChart('pie-chart', () => ({ type: 'pie', data: { labels: comp.map(c => c.label), datasets: [{ data: comp.map(c => c.v), backgroundColor: comp.map(c => c.c) }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: PS.sampleTitle(active.sampleName), datalabels: { formatter: (v) => v >= 4 ? v.toFixed(1) + '%' : '', color: '#fff' } } } }));
-        document.getElementById('composition-title').innerText = 'Gravel–Sand–Mud Proportions (all samples)';
-        this.makeChart('classification-bar-chart', () => ({
-            type: 'bar',
-            data: {
-                labels: latestResults.map(r => r.sampleName),
-                datasets: [['Gravel', r => r.gravel, PS.compColor('gravel')], ['Sand', r => r.sand, PS.compColor('sand')], ['Mud', r => r.mud, PS.compColor('mud')]]
-                    .map(([label, f, c]) => ({ label, data: latestResults.map(f), backgroundColor: c, maxBarThickness: 48 }))
-            },
-            options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, ticks: { autoSkip: false, maxRotation: 60 } }, y: { stacked: true, min: 0, max: 100, title: { display: true, text: 'Percent (%)' } } },
-                plugins: { legend: { position: 'top' }, datalabels: { formatter: (v) => v > 6 ? v.toFixed(1) : '', color: '#fff', font: { size: 10 } } } }
-        }));
-
-        this.makeChart('phi-scale-chart', () => {
-            const cp = this.curvePoints(active, 'phi');
-            return { type: 'line', data: { datasets: [{ data: cp.data, borderColor: '#71717a', backgroundColor: '#71717a', tension: 0, pointRadius: cp.pointRadius, segment: { borderDash: cp.dash } }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: PS.sampleTitle(active.sampleName), datalabels: { display: false }, legend: { display: false } }, scales: { x: { type: 'linear', title: { display: true, text: 'Φ Scale' } }, y: { min: 0, max: 100, title: { display: true, text: 'Weight % Finer' } } } } };
-        });
-
-        this.makeChart('frequency-curve', () => ({ type: 'line', data: { datasets: [{ data: C.map(c => ({ x: (c.coarsePhi + c.finePhi) / 2, y: c.pct })), borderColor: '#1e293b', backgroundColor: '#1e293b', cubicInterpolationMode: 'monotone' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: PS.sampleTitle(active.sampleName), datalabels: { display: false }, legend: { display: false } }, scales: { x: { type: 'linear', title: { display: true, text: 'Φ (class midpoint)' } }, y: { title: { display: true, text: 'Weight %' } } } } }));
-
-        const bw = parseFloat(document.getElementById('kde-bandwidth').value) || 0.5;
-        const kde = kdePoints(C, bw);
-        this.makeChart('density-curve', () => ({ type: 'line', data: { datasets: [{ data: kde, borderColor: '#1e293b', backgroundColor: 'rgba(30,41,59,0.4)', fill: true, cubicInterpolationMode: 'monotone', pointRadius: 0 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { title: PS.sampleTitle(active.sampleName), datalabels: { display: false }, legend: { display: false } }, scales: { x: { type: 'linear', title: { display: true, text: 'Φ Scale' } }, y: { title: { display: true, text: 'Density Estimate' } } } } }));
-
-        this.renderBivariate();
-    },
-
-    bivariateMetrics() {
-        return {
-            fwMean: ['F&W mean (φ)', r => Rp.shownStats(r).fwLog.mean], fwSd: ['F&W sorting (φ)', r => Rp.shownStats(r).fwLog.sd],
-            fwSk: ['F&W skewness', r => Rp.shownStats(r).fwLog.skew], fwKg: ['F&W kurtosis', r => Rp.shownStats(r).fwLog.kurt],
-            mMean: ['Moments mean (φ)', r => Rp.shownStats(r).momLog.mean], mSd: ['Moments sorting (φ)', r => Rp.shownStats(r).momLog.sd],
-            mSk: ['Moments skewness', r => Rp.shownStats(r).momLog.skew], mK: ['Moments kurtosis', r => Rp.shownStats(r).momLog.kurt],
-            gravel: ['Gravel %', r => r.gravel], sand: ['Sand %', r => r.sand], mud: ['Mud %', r => r.mud]
-        };
-    },
-    fillBivariateOptions() {
-        const m = this.bivariateMetrics();
-        ['biv-x', 'biv-y'].forEach((id, k) => {
-            const sel = document.getElementById(id);
-            if (sel.options.length) return;
-            Object.entries(m).forEach(([key, [label]]) => { const o = document.createElement('option'); o.value = key; o.textContent = label; sel.appendChild(o); });
-            sel.value = k === 0 ? 'fwSd' : 'fwSk';
-        });
-    },
-    renderBivariate() {
-        const m = this.bivariateMetrics();
-        const kx = document.getElementById('biv-x').value, ky = document.getElementById('biv-y').value;
-        this.makeChart('bivariate-chart', () => ({
-            type: 'scatter',
-            data: { datasets: latestResults.map((r, i) => ({ label: r.sampleName, data: [{ x: m[kx][1](r), y: m[ky][1](r) }], backgroundColor: sampleColor(i), pointRadius: PS.isActive(i, currentSampleIndex) ? 8 : 6, datalabels: { display: true, align: 'right', formatter: () => r.sampleName, font: { size: 10 } } })) },
-            options: { responsive: true, maintainAspectRatio: false, layout: { padding: { right: 80, top: 12 } }, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: m[kx][0] } }, y: { title: { display: true, text: m[ky][0] } } } }
-        }));
-    }
-};
-
-function kdePoints(C, bw) {
-    const minP = Math.floor(C[0].coarsePhi - 3 * bw), maxP = Math.ceil(C[C.length - 1].finePhi + 3 * bw);
-    const step = 0.05, n = Math.round((maxP - minP) / step), out = [];
-    for (let i = 0; i <= n; i++) {
-        const x = minP + i * step;
-        let d = 0;
-        C.forEach(c => { if (c.pct > 0) { const u = (x - (c.coarsePhi + c.finePhi) / 2) / bw; d += (c.pct / bw) * Math.exp(-0.5 * u * u) / Math.sqrt(2 * Math.PI); } });
-        out.push({ x: +x.toFixed(2), y: +d.toFixed(3) });
-    }
-    return out;
-}
-
-// ------------------------------------------------------------ export
-const EXPORT_SCALE = 4;
-function renderChartHiRes(id) {
-    const src = chartInstances[id];
-    const w = Math.min(src.width, 820), h = src.height;   // capped width keeps text legible at journal column size
-    const holder = document.createElement('div');
-    holder.style.cssText = `position:fixed;left:-20000px;top:0;width:${w}px;height:${h}px;`;
-    const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h; cv.style.width = w + 'px'; cv.style.height = h + 'px';
-    holder.appendChild(cv); document.body.appendChild(holder);
-    PS.setExporting(true);
-    const cfg = chartConfigs[id]();
-    PS.setExporting(false);
-    cfg.options = { ...cfg.options, responsive: false, maintainAspectRatio: false, animation: false, devicePixelRatio: EXPORT_SCALE };
-    const ch = new Chart(cv.getContext('2d'), cfg);
-    const url = ch.toBase64Image('image/png', 1);
-    ch.destroy(); holder.remove();
-    return url;
-}
-async function exportPlots() {
-    const save = (name, url) => { const a = document.createElement('a'); a.download = name; a.href = url; a.click(); };
-    const single = ['histogram-chart', 'pie-chart', 'phi-scale-chart', 'frequency-curve', 'density-curve'];
-    const tag = (latestResults[currentSampleIndex].sampleName || 'sample').replace(/[^A-Za-z0-9._-]+/g, '_');
-    for (const id of Object.keys(chartInstances)) { save(single.includes(id) ? `${tag}_${id}.png` : `${id}.png`, renderChartHiRes(id)); await new Promise(r => setTimeout(r, 400)); }
-    const pts = latestResults.map((r, i) => ({ label: r.sampleName, apex: r.gravel, left: r.mud, right: r.sand, color: sampleColor(i), active: i === currentSampleIndex }));
-    save('ternary_gravel_sand_mud.png', GSATTernary.exportPNG('GSM', pts.map(p => ({ ...p, active: false }))));
-}
-
-window.addEventListener('load', () => {
-    UI.init();
-    PS.mountPanel(document.getElementById('plot-style-panel'));
-    PS.onChange(() => { if (latestResults.length) { App.renderCharts(); App.renderTernary(); } });
-});
-</script>
+    <footer class="text-center py-6 text-xs text-gray-400 border-t border-gray-100">
+        GSAT · Grain Size Analysis Tool
+    </footer>
 </body>
 </html>
